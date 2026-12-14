@@ -4,6 +4,8 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 public class ChatClient {
 
@@ -64,6 +66,20 @@ public class ChatClient {
     }
     // level 2 changes this method
     static Socket createSocket(String host, int port) throws IOException {
-        return new Socket(host, port);
+    	// old method used by Ryan in level 1 below
+//        return new Socket(host, port);
+    	// updated
+    	SSLSocketFactory sslsf = (SSLSocketFactory) SSLSocketFactory.getDefault();
+    	
+    	SSLSocket socket = (SSLSocket) sslsf.createSocket(host, port);
+    	
+    	try {
+    		socket.startHandshake();
+    		return socket;
+    	} catch (IOException e) {
+    		socket.close();
+    		throw e;
+    	}
+    		
     }
 }

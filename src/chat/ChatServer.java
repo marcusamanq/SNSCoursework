@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
 
 public class ChatServer {
     static final int DEFAULT_PORT = 5050;
@@ -27,8 +29,19 @@ public class ChatServer {
     }
 
     // will change in level 2 probably
+    // old code (Ryan)
     static ServerSocket createServerSocket(int port) throws IOException {
-        return new ServerSocket(port);
+//        return new ServerSocket(port);
+// new code using Secure Socket setup
+    	
+    	// creating secure server sockets 
+    	SSLServerSocketFactory sslssf = (SSLServerSocketFactory) SSLServerSocketFactory.getDefault();
+    	
+    	// creating listening socket on default port which is 5050
+    	SSLServerSocket serverSocket = (SSLServerSocket) sslssf.createServerSocket(port);
+    	
+    	return serverSocket;
+        
     }
 
     // send a message to every connected user, send to server
