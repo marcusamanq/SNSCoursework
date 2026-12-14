@@ -1,0 +1,3 @@
+/bin/
+certificates/*.jks
+*.class
