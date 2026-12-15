@@ -11,6 +11,9 @@ import javax.net.ssl.SSLServerSocketFactory;
 
 public class ChatServer {
     static final int DEFAULT_PORT = 5050;
+    // level 3: stop message spam, length and frequency
+    static final int MAX_MESSAGE_LENGTH = 500;   // characters per message
+    static final long MIN_GAP_MS = 500;          // at most 2 messages a second
 
 // display everyone connected, 
 // CopyOnArrayWrite works with threads - a client can leave while the list is being broadcast
@@ -43,7 +46,18 @@ public class ChatServer {
     	return serverSocket;
         
     }
-
+	 // level 3: unique usernames
+	 // synchronised in case two people attempt at the same time
+	 static synchronized boolean addIfNameFree(ClientHandler newClient) {
+	     for (ClientHandler c : clients) {
+	         if (c.name.equalsIgnoreCase(newClient.name)) {
+	             return false;
+	         }
+	     }
+	     clients.add(newClient);
+	     return true;
+ }
+    
     // send a message to every connected user, send to server
     static void broadcast(String message) {
         System.out.println(message);
@@ -79,18 +93,38 @@ public class ChatServer {
                 name = name.strip();
                 if (name.length() > 20) name = name.substring(0, 20);
 
-                clients.add(this);
+                // level 3: refuse username if someone online is already using it
+                if (!addIfNameFree(this)) {
+                    out.println("*** The username " + name + " is already taken, please try a different one ***");
+                    return;
+                }
                 broadcast("*** " + name + " joined the chat ***");
 
-                // every line after username is a message to all
+                String line;
+                long lastMessageTime = 0;   // level 3: last message sent, for speed limit
+                // every line after a username is sent to all
                 // readLine() waits for the next line and returns null when the client disconnects
                 // name is added by the server after the fact so the client cant pretend
-                String line;
                 while ((line = in.readLine()) != null) {
-                    if (!line.isBlank()) {
-                        broadcast("[" + name + "] " + line);
+                    if (line.isBlank()) continue;
+
+                    // lvl 3: block messages that are too long
+                    if (line.length() > MAX_MESSAGE_LENGTH) {
+                        send("*** Message not sent: max " + MAX_MESSAGE_LENGTH + " characters ***");
+                        continue;
                     }
+
+                    // lvl 3: block messages sent too quickly after the last one
+                    long now = System.currentTimeMillis();
+                    if (now - lastMessageTime < MIN_GAP_MS) {
+                        send("*** Message not sent: you are sending too fast ***");
+                        continue;
+                    }
+                    lastMessageTime = now;
+
+                    broadcast("[" + name + "] " + line);
                 }
+                
             } catch (IOException e) {
                 // if client crashes, catch
             } finally {
